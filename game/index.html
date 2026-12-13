@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberfall Tactics — turn-based tactics</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: radial-gradient(1100px 620px at 30% -10%, #5a3423 0%, #2b1c16 55%, #1a110d 100%);
+    color: #f6e8d4; min-height: 100vh; padding: 10px 16px;
+  }
+  header { display: flex; align-items: baseline; gap: 16px; max-width: 1220px; margin: 0 auto 8px; flex-wrap: wrap; }
+  h1 { font-size: 27px; letter-spacing: 0.5px; color: #ffd166; text-shadow: 0 2px 14px rgba(255,130,40,.45); }
+  h1 .sub { color: #ffb27a; font-size: 15px; font-weight: 600; letter-spacing: 2.5px; text-transform: uppercase; margin-left: 8px; }
+  #missionTabs { display: flex; gap: 8px; margin-left: auto; }
+  button {
+    font: inherit; cursor: pointer; border: 1px solid #8a5a33; border-radius: 9px;
+    background: linear-gradient(#4c3220, #3a2517); color: #f6e8d4; padding: 7px 13px; font-weight: 650;
+  }
+  button:hover:not(:disabled) { background: linear-gradient(#644026, #4a2e1b); border-color: #ffb27a; }
+  button:disabled { opacity: .42; cursor: default; }
+  button.active { background: linear-gradient(#a8641f, #7d4a14); border-color: #ffd166; color: #fff6e3; }
+  #layout { display: flex; gap: 14px; max-width: 1220px; margin: 0 auto; align-items: flex-start; }
+  #boardWrap { position: relative; flex: 0 0 auto; }
+  canvas {
+    display: block; border-radius: 14px; border: 2px solid #8a5a33;
+    box-shadow: 0 18px 50px rgba(0,0,0,.55), 0 0 0 5px rgba(255,150,60,.08);
+    background: #4a3b33; cursor: pointer;
+  }
+  #banner {
+    position: absolute; left: 50%; top: 16px; transform: translateX(-50%);
+    background: rgba(24,13,7,.88); border: 1.5px solid #ffd166; color: #ffe9a8;
+    padding: 8px 22px; border-radius: 999px; font-weight: 800; font-size: 19px;
+    letter-spacing: 1.5px; pointer-events: none; opacity: 0; transition: opacity .25s;
+    white-space: nowrap;
+  }
+  #banner.show { opacity: 1; }
+  #overlay {
+    position: absolute; inset: 0; display: none; place-items: center;
+    background: rgba(18,9,5,.62); border-radius: 14px; text-align: center; padding: 30px;
+  }
+  #overlay.show { display: grid; }
+  #overlay .card {
+    background: linear-gradient(#43301f, #2e1f13); border: 2px solid #ffd166; border-radius: 18px;
+    padding: 30px 42px; box-shadow: 0 24px 60px rgba(0,0,0,.6); max-width: 520px;
+  }
+  #overlay h2 { font-size: 40px; color: #ffd166; margin-bottom: 8px; }
+  #overlay p { color: #efdcbd; line-height: 1.5; margin-bottom: 16px; }
+  #overlay .stars { font-size: 34px; color: #ffd166; letter-spacing: 8px; margin-bottom: 10px; }
+  aside { flex: 1 1 330px; min-width: 300px; display: flex; flex-direction: column; gap: 8px; }
+  .panel {
+    background: linear-gradient(rgba(66,44,27,.92), rgba(44,29,18,.94));
+    border: 1px solid #7d5230; border-radius: 14px; padding: 10px 14px;
+    box-shadow: 0 10px 28px rgba(0,0,0,.4);
+  }
+  .panel h3 { font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: #ffb27a; margin-bottom: 7px; }
+  #objective { font-size: 15.5px; line-height: 1.45; }
+  #objective b { color: #ffd166; }
+  #turnLine { display: flex; justify-content: space-between; font-weight: 750; font-size: 16px; }
+  #turnLine .phase-hero { color: #9fd08a; } #turnLine .phase-enemy { color: #ff8a7a; }
+  #unitCard .name { font-size: 21px; font-weight: 800; color: #fff6e3; }
+  #unitCard .role { color: #ffb27a; font-weight: 650; margin-bottom: 6px; }
+  #unitCard .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0; text-align: center; }
+  #unitCard .stats div { background: rgba(0,0,0,.28); border-radius: 8px; padding: 5px 2px; }
+  #unitCard .stats b { display: block; font-size: 17px; color: #ffd166; }
+  #unitCard .stats span { font-size: 10.5px; letter-spacing: 1px; text-transform: uppercase; color: #d9bd93; }
+  #unitCard .blurb, #forecast { font-size: 13.5px; line-height: 1.45; color: #efdcbd; }
+  #forecast { min-height: 36px; }
+  #forecast b { color: #ffd166; }
+  .apPips { font-size: 17px; letter-spacing: 3px; color: #ffd166; }
+  #actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #actions button { padding: 8px; font-size: 14.5px; }
+  #endTurn { grid-column: 1 / -1; background: linear-gradient(#a8641f, #7d4a14); border-color: #ffd166; font-size: 16px; padding: 10px; }
+  #log { font-size: 12.5px; line-height: 1.45; color: #e8d3ae; height: 54px; overflow: hidden; }
+  #log div:first-child { color: #fff6e3; font-weight: 650; }
+  #help { font-size: 12.5px; line-height: 1.55; color: #cdb28c; }
+  kbd { background: rgba(0,0,0,.4); border: 1px solid #7d5230; border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; font-family: inherit; }
+  @media (max-width: 1120px) { #layout { flex-direction: column; } aside { width: 704px; max-width: 100%; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Emberfall<span class="sub">Tactics</span></h1>
+  <nav id="missionTabs" aria-label="Missions"></nav>
+  <button id="soundBtn" title="Toggle sound (M)">Sound: on</button>
+</header>
+<div id="layout">
+  <div id="boardWrap">
+    <canvas id="board" width="704" height="512"></canvas>
+    <div id="banner"></div>
+    <div id="overlay"><div class="card">
+      <h2 id="overlayTitle">Victory</h2>
+      <div class="stars" id="overlayStars"></div>
+      <p id="overlayText"></p>
+      <button id="overlayBtn">Next mission</button>
+      <button id="overlayRetry">Replay</button>
+    </div></div>
+  </div>
+  <aside>
+    <section class="panel">
+      <div id="turnLine"><span id="turnLabel">Turn 1</span><span id="phaseLabel" class="phase-hero">Your move</span></div>
+      <p id="objective"></p>
+    </section>
+    <section class="panel" id="unitCard"></section>
+    <section class="panel">
+      <h3>Forecast</h3>
+      <div id="forecast">Select a hero, then hover a tile or an enemy. Green tiles are movement, red frames are attacks in range.</div>
+    </section>
+    <section class="panel">
+      <h3>Actions</h3>
+      <div id="actions">
+        <button id="abilityBtn">Ability</button>
+        <button id="overwatchBtn">Overwatch ◎</button>
+        <button id="undoBtn">Undo move</button>
+        <button id="waitBtn">Wait</button>
+        <button id="endTurn">End turn ⏎</button>
+      </div>
+    </section>
+    <section class="panel"><h3>Battle log</h3><div id="log"></div></section>
+    <section class="panel" id="help">
+      Green tile = move (1 AP) · red frame = attack (1 AP) · forest cover −3, high ground +1, flank +2, vents burn 3.
+      <kbd>Tab</kbd> next hero · <kbd>1</kbd> ability · <kbd>2</kbd> overwatch · <kbd>E</kbd> end turn · <kbd>M</kbd> mute.
+    </section>
+  </aside>
+</div>
+<script type="module" src="./src/game.js"></script>
+</body>
+</html>
